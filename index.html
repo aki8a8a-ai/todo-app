@@ -1,0 +1,403 @@
+<title>タスク観測所</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Orbitron:wght@500;700&family=Share+Tech+Mono&display=swap">
+<style>
+/* Layout: 視線がZ字に流れる2×2。①左上=今の状況と追加 → ②右上=どれからやるか → ③左下=やることの一覧 → ④右下=進み具合。狭い画面では①→④の順に縦一列。 */
+:root{
+  --bg:#eef0f6; --surface:#ffffff; --surface-2:#f6f7fb; --line:#e1e4ee; --fg:#161b2c; --muted:#69708a;
+  --accent:#4f46e5; --accent-2:#7c74f0; --accent-soft:#ecebfd; --on-accent:#ffffff;
+  --c-work:#4f46e5; --c-life:#e08a2c; --c-study:#14a38b; --c-health:#d6458a;
+  --danger:#d93f3f; --ok:#22a06b; --shadow:0 1px 2px rgba(22,27,44,.05),0 8px 24px rgba(22,27,44,.06);
+  --font-body:"Zen Kaku Gothic New",system-ui,-apple-system,"Hiragino Sans",sans-serif;
+  --font-num:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f121b; --surface:#181c28; --surface-2:#1f2433; --line:#2a3043; --fg:#eaedf6; --muted:#9aa1b8;
+  --accent:#8b86ff; --accent-2:#6c66ee; --accent-soft:#25244a; --on-accent:#0f121b;
+  --c-work:#8b86ff; --c-life:#f1a65c; --c-study:#46cdb5; --c-health:#ee7fb0;
+  --danger:#f07070; --ok:#55c795; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f121b; --surface:#181c28; --surface-2:#1f2433; --line:#2a3043; --fg:#eaedf6; --muted:#9aa1b8;
+  --accent:#8b86ff; --accent-2:#6c66ee; --accent-soft:#25244a; --on-accent:#0f121b;
+  --c-work:#8b86ff; --c-life:#f1a65c; --c-study:#46cdb5; --c-health:#ee7fb0;
+  --danger:#f07070; --ok:#55c795; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25); color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:15px;line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 56px}
+.wrap{max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+h1{font-size:1.35rem;margin:0;letter-spacing:.04em}
+.status{font-size:.75rem;color:var(--muted);display:flex;align-items:center;gap:6px}
+.status i{width:8px;height:8px;border-radius:50%;background:var(--muted);display:inline-block}
+.status.live i{background:var(--ok)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+@media (max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--surface);border-radius:20px;padding:22px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:16px;min-width:0}
+.card h2{font-size:.8rem;font-weight:700;color:var(--muted);letter-spacing:.08em;margin:0;display:flex;align-items:center;gap:8px}
+.card h2 b{font-family:var(--font-num);font-size:.7rem;width:20px;height:20px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center}
+.hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center}
+@media (max-width:420px){.hero{grid-template-columns:1fr;justify-items:center}}
+.headline{display:flex;flex-direction:column;gap:6px}
+.headline .big{font-size:1.25rem;font-weight:700;line-height:1.4;text-wrap:balance}
+.headline .mini{font-size:.82rem;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.pill{font-size:.75rem;padding:3px 10px;border-radius:999px;background:var(--surface-2);color:var(--muted)}
+.pill.warn{background:color-mix(in srgb,var(--danger) 14%,transparent);color:var(--danger);font-weight:700}
+form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding-top:16px;border-top:1px solid var(--line)}
+input,select,button{font:inherit;color:inherit}
+input[type=text],input[type=date],select{width:100%;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
+button{cursor:pointer;border:0;background:var(--surface-2);border-radius:12px;padding:10px 14px}
+button.primary{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:var(--on-accent);font-weight:700}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+form .title,form .primary{grid-column:1/-1}
+.ribbon{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 2px;padding:5px 12px 5px 14px;font-size:.78rem;font-weight:700;color:#fff;background:var(--rc);border-radius:6px 999px 999px 6px;position:sticky;top:0;z-index:1}
+.ribbon:first-child{margin-top:0}
+.ribbon small{font-family:var(--font-num);font-weight:600;background:rgba(255,255,255,.28);border-radius:999px;padding:0 8px}
+.ribbon span{font-weight:400;opacity:.9;font-size:.72rem;margin-left:8px}
+.r-over{--rc:#d93f3f}.r-today{--rc:#e8702a}.r-week{--rc:#d9a21b}.r-later{--rc:#4f8bd6}.r-none{--rc:#8a90a6}.r-done{--rc:#22a06b}
+.hi{color:var(--danger);font-weight:700}
+.tabs{display:flex;gap:4px;background:var(--surface-2);padding:4px;border-radius:12px;width:max-content;max-width:100%}
+.tab{padding:5px 14px;font-size:.8rem;background:transparent;border-radius:9px;color:var(--muted)}
+.tab[aria-pressed=true]{background:var(--surface);color:var(--fg);font-weight:700;box-shadow:0 1px 3px rgba(22,27,44,.12)}
+.listbox{max-height:400px;overflow-y:auto;margin-right:-8px;padding-right:8px}
+ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+li.task{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:11px 12px;border-radius:14px;background:var(--surface-2);border-left:4px solid var(--cc,var(--line))}
+li.task.flash{outline:2px solid var(--accent)}
+.check{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);padding:0;display:grid;place-items:center;background:var(--surface);color:transparent;font-size:.8rem}
+.check:hover{border-color:var(--ok)}
+.done .check{background:var(--ok);border-color:var(--ok);color:#fff}
+.t-title{overflow-wrap:anywhere;font-weight:500}
+.done .t-title{text-decoration:line-through;color:var(--muted);font-weight:400}
+.done{opacity:.7}
+.meta{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:.74rem;color:var(--muted)}
+.due-tag{font-family:var(--font-num)}
+.due-tag.over{color:var(--danger);font-weight:600}
+.due-tag.soon{color:var(--c-life);font-weight:600}
+.del{background:transparent;color:var(--muted);font-size:1.1rem;padding:2px 8px}
+.empty{color:var(--muted);text-align:center;padding:28px 8px;display:flex;flex-direction:column;gap:12px;align-items:center;font-size:.9rem}
+svg text{font-family:var(--font-body);fill:var(--muted)}
+.num{font-family:var(--font-num)}
+.chart{width:100%;height:auto;display:block}
+.dot{cursor:pointer}
+.dot:hover circle{stroke:var(--fg);stroke-width:2}
+.note{font-size:.74rem;color:var(--muted);margin:0}
+.catbars{display:flex;flex-direction:column;gap:10px;padding-top:16px;border-top:1px solid var(--line)}
+.catrow{display:grid;grid-template-columns:2.8em minmax(0,1fr) 3.6em;gap:10px;align-items:center;font-size:.82rem}
+.track{height:10px;background:var(--surface-2);border-radius:999px;overflow:hidden;display:flex}
+/* ===== AR glasses HUD theme: 常にダーク、発光する文字、半透明のガラス面 ===== */
+:root:root:root{
+  --bg:#080600; --surface:rgba(36,28,4,.55); --surface-2:rgba(182,107,255,.07); --line:rgba(182,107,255,.28);
+  --fg:#fff4cc; --muted:#c9a93a; --accent:#ffd60a; --accent-2:#ff9f0a; --accent-soft:rgba(182,107,255,.14); --on-accent:#171100;
+  --c-work:#4fd8ff; --c-life:#ff8f4a; --c-study:#5dffb0; --c-health:#ff6fb5;
+  --danger:#ff5a6e; --ok:#5dffb0; --shadow:0 0 0 1px rgba(182,107,255,.18),0 0 24px rgba(182,107,255,.08);
+  --font-body:"Zen Kaku Gothic New","Share Tech Mono",system-ui,sans-serif; --font-num:"Orbitron","Share Tech Mono",ui-monospace,monospace;
+  color-scheme:dark}
+body{background:radial-gradient(ellipse at 50% -10%,#2a2204 0,#080600 60%) fixed;
+  text-shadow:0 0 6px rgba(182,107,255,.35)}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;
+  background:repeating-linear-gradient(0deg,rgba(182,107,255,.035) 0 1px,transparent 1px 3px)}
+h1{font-family:var(--font-num);font-weight:700;letter-spacing:.18em;color:var(--accent);text-shadow:0 0 10px var(--accent),0 0 28px rgba(182,107,255,.5)}
+.card{backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:6px;position:relative;
+  clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
+.card h2{font-family:var(--font-num);color:var(--accent);letter-spacing:.14em;text-transform:uppercase}
+.card h2 b{border-radius:2px;border:1px solid var(--accent);box-shadow:0 0 8px rgba(182,107,255,.5)}
+.headline .big{color:#fff;text-shadow:0 0 12px rgba(182,107,255,.7)}
+.num,.due-tag,.ribbon small,.status{font-family:var(--font-num);letter-spacing:.06em}
+.num,.due-tag{text-shadow:0 0 8px currentColor}
+input[type=text],input[type=date],input[type=time],select{border-radius:4px;color:var(--fg);color-scheme:dark;font-family:var(--font-body)}
+input:focus{border-color:var(--accent);box-shadow:0 0 10px rgba(182,107,255,.4);outline:none}
+button{border-radius:4px}
+button.primary{background:transparent;color:var(--accent);border:1px solid var(--accent);letter-spacing:.3em;text-shadow:0 0 8px var(--accent);box-shadow:inset 0 0 12px rgba(182,107,255,.2),0 0 12px rgba(182,107,255,.25)}
+li.task{border-radius:4px;border:1px solid var(--line);border-left:3px solid var(--cc,var(--line))}
+.tab[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);box-shadow:0 0 8px rgba(182,107,255,.35)}
+.ribbon{border-radius:2px;font-family:var(--font-num);letter-spacing:.08em;text-shadow:none;color:#171100;background:var(--rc)}
+.ribbon small{background:rgba(23,17,0,.25)}
+.pill{border:1px solid var(--line);border-radius:2px}
+svg text{text-shadow:0 0 6px rgba(182,107,255,.35)}
+.status.live i{box-shadow:0 0 8px var(--ok)}
+@media (prefers-reduced-motion:no-preference){
+  @keyframes hud-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .card{animation:hud-in .5s ease both}.card:nth-child(2){animation-delay:.08s}.card:nth-child(3){animation-delay:.16s}.card:nth-child(4){animation-delay:.24s}
+  @keyframes blink{50%{opacity:.35}}.status.live i{animation:blink 2s infinite}}
+/* ===== グリーン→イエローのグラデーション ===== */
+:root:root:root{
+  --grad:linear-gradient(90deg,#b66bff,#2bff88 36%,#ffe600 68%,#ff4d4d);--g1:#b66bff;--g2:#2bff88;--g3:#ffe600;--g4:#ff4d4d;
+  --accent:#c99bff; --accent-2:#ff6a6a; --accent-soft:rgba(182,107,255,.14); --on-accent:#12081e;
+  --line:rgba(182,107,255,.28); --fg:#f5efff; --muted:#a99ccb; --ok:#2bff88;
+  --surface-2:rgba(182,107,255,.07); --surface:rgba(22,10,40,.55)}
+body{background:radial-gradient(ellipse at 15% -10%,#2a0f4a 0,transparent 55%),radial-gradient(ellipse at 85% -10%,#3a1010 0,transparent 55%),#07030e fixed;
+  text-shadow:0 0 6px rgba(182,107,255,.35)}
+h1,.card h2,.headline .big{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;
+  filter:drop-shadow(0 0 8px rgba(182,107,255,.55))}
+.card h2 b{-webkit-text-fill-color:var(--accent)}
+.card::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:var(--grad);box-shadow:0 0 12px rgba(182,107,255,.7)}
+.card{box-shadow:0 0 0 1px rgba(182,107,255,.18),0 0 24px rgba(182,107,255,.08)}
+button.primary{background:var(--grad);color:#12081e;border:0;text-shadow:none;font-weight:700;box-shadow:0 0 16px rgba(182,107,255,.45)}
+.tab[aria-pressed=true]{background:var(--grad);color:#12081e;text-shadow:none;box-shadow:0 0 10px rgba(182,107,255,.45)}
+input:focus{border-color:var(--accent);box-shadow:0 0 10px rgba(182,107,255,.45)}
+input[type=time]{width:100%;min-width:0;padding:10px 12px;border:1px solid var(--line);background:var(--surface-2)}
+.num,.due-tag,svg text{text-shadow:0 0 6px rgba(182,107,255,.4)}
+.status.live i{box-shadow:0 0 8px #2bff88}
+@media (prefers-reduced-motion:no-preference){.ring-fg{transition:stroke-dashoffset .7s ease}.seg{transition:width .5s ease}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>タスク観測所</h1>
+    <div class="status" id="status"><i></i><span>読み込み中…</span></div>
+  </header>
+
+  <div class="grid">
+    <!-- ① 左上 -->
+    <section class="card" aria-labelledby="h1">
+      <h2 id="h1"><b>1</b>いまの状況</h2>
+      <div class="hero">
+        <svg id="ring" width="124" height="124" viewBox="0 0 124 124" role="img" aria-label="完了率"></svg>
+        <div class="headline" id="headline"></div>
+      </div>
+      <form id="form" autocomplete="off">
+        <input class="title" id="f-title" type="text" placeholder="新しいタスクを入力" required maxlength="120" aria-label="タスク名">
+        <select id="f-cat" aria-label="カテゴリ">
+          <option value="work">仕事</option><option value="life">生活</option>
+          <option value="study">学習</option><option value="health">健康</option>
+        </select>
+        <select id="f-pri" aria-label="重要度">
+          <option value="3">重要 高</option><option value="2" selected>重要 中</option><option value="1">重要 低</option>
+        </select>
+        <input id="f-due" type="date" aria-label="期限日">
+        <input id="f-time" type="time" aria-label="期限時刻">
+        <button class="primary" type="submit">追加</button>
+      </form>
+    </section>
+
+    <!-- ② 右上 -->
+    <section class="card" aria-labelledby="h2">
+      <h2 id="h2"><b>2</b>どれからやる？</h2>
+      <svg id="matrix" class="chart" viewBox="0 0 520 330" role="img" aria-label="未完了タスクの配置"></svg>
+      <p class="note">横は期限までの日数、縦は重要度。左上ほど先にやるタスクです。点を押すと下の一覧で場所が光ります。</p>
+    </section>
+
+    <!-- ③ 左下 -->
+    <section class="card" aria-labelledby="h3">
+      <h2 id="h3"><b>3</b>やることリスト</h2>
+      <div class="tabs" id="filters" role="group" aria-label="絞り込み">
+        <button class="tab" data-f="open" aria-pressed="true">未完了</button>
+        <button class="tab" data-f="done" aria-pressed="false">完了済み</button>
+        <button class="tab" data-f="all" aria-pressed="false">すべて</button>
+      </div>
+      <div class="listbox"><ul id="list"></ul></div>
+    </section>
+
+    <!-- ④ 右下 -->
+    <section class="card" aria-labelledby="h4">
+      <h2 id="h4"><b>4</b>進み具合</h2>
+      <svg id="week" class="chart" viewBox="0 0 520 180" role="img" aria-label="直近7日間の完了数"></svg>
+      <div class="catbars" id="cats"></div>
+    </section>
+  </div>
+</div>
+
+<script>
+const CATS={work:{n:"仕事",v:"--c-work"},life:{n:"生活",v:"--c-life"},study:{n:"学習",v:"--c-study"},health:{n:"健康",v:"--c-health"}};
+const PRI={3:"高",2:"中",1:"低"};
+const LS_KEY="task-observatory-v1";
+let tasks=[]; let filter="open"; let store=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const daysLeft=due=>due?Math.round((new Date(due+"T00:00:00")-today())/864e5):null;
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const catOf=t=>CATS[t.cat]||CATS.work;
+function setStatus(text,live){const s=$("status");s.classList.toggle("live",!!live);s.querySelector("span").textContent=text}
+
+const local={
+  load(){try{return JSON.parse(localStorage.getItem(LS_KEY)||"[]")}catch{return[]}},
+  save(){try{localStorage.setItem(LS_KEY,JSON.stringify(tasks))}catch{}},
+};
+async function put(t){
+  if(store){try{await store.doc(t.id).set(t)}catch(e){setStatus("保存できませんでした。通信を確認してください",false)}}
+  else{local.save();render()}
+}
+async function remove(id){
+  if(store){try{await store.doc(id).delete()}catch(e){setStatus("削除できませんでした",false)}}
+  else{tasks=tasks.filter(t=>t.id!==id);local.save();render()}
+}
+function useLocal(msg){store=null;tasks=local.load();setStatus(msg,false);render()}
+
+async function boot(){
+  render();
+  const timer=setTimeout(()=>{if(!store)useLocal("このブラウザに保存中")},10000);
+  try{
+    const db=await window.claude?.use?.("db");
+    const user=db&&await window.claude.use("user");
+    const id=user&&await user.id();
+    if(!db||!id){clearTimeout(timer);useLocal("このブラウザに保存中");return}
+    store=db.collection("data/users/"+id);
+    store.onSnapshot(snap=>{
+      clearTimeout(timer);
+      tasks=snap.docs.map(d=>({...d.data(),id:d.id}));
+      setStatus("アカウントに保存中",true);render();
+    },()=>{clearTimeout(timer);useLocal("このブラウザに保存中（同期できませんでした）")});
+  }catch(e){clearTimeout(timer);useLocal("このブラウザに保存中")}
+}
+
+$("form").addEventListener("submit",e=>{
+  e.preventDefault();
+  const title=$("f-title").value.trim(); if(!title)return;
+  const due=$("f-due").value||"";
+  const t={id:uid(),title,cat:$("f-cat").value,pri:+$("f-pri").value,due,dueTime:due?$("f-time").value||"":"",done:false,createdAt:Date.now(),doneAt:0};
+  if(!store)tasks.push(t);
+  put(t); $("f-title").value=""; $("f-due").value=""; $("f-time").value=""; $("f-title").focus();
+});
+$("filters").addEventListener("click",e=>{
+  const b=e.target.closest("[data-f]");if(!b)return;filter=b.dataset.f;
+  document.querySelectorAll("#filters .tab").forEach(c=>c.setAttribute("aria-pressed",c===b));render();
+});
+$("list").addEventListener("click",e=>{
+  if(e.target.closest("[data-sample]")){loadSamples();return}
+  const li=e.target.closest("li.task");if(!li)return;const t=tasks.find(x=>x.id===li.dataset.id);if(!t)return;
+  if(e.target.closest(".check")){const n={...t,done:!t.done,doneAt:t.done?0:Date.now()};if(!store)Object.assign(t,n);put(n)}
+  if(e.target.closest(".del"))remove(t.id);
+});
+function loadSamples(){
+  const d=n=>{const x=today();x.setDate(x.getDate()+n);return ymd(x)};
+  const now=Date.now(),day=864e5;
+  [["例）見積書をレビューする","work",3,d(-1),false,0,"10:00"],["例）週次レポートを提出","work",3,d(0),false,0,"23:30"],["例）歯医者の予約を入れる","health",2,d(0),false,0,"23:00"],
+   ["例）会議資料を仕上げる","work",3,d(2),false,0,"09:30"],["例）英単語を30個覚える","study",2,d(5),false,0,""],["例）冷蔵庫の在庫を確認","life",1,"",false,0,""],["例）ジムに行く","health",1,d(9),false,0,""],
+   ["例）請求書を送る","work",2,"",true,1,""],["例）参考書を1章読む","study",3,"",true,3,""],["例）部屋の掃除","life",1,"",true,0,""],["例）資料を整理","work",2,"",true,2,""]]
+  .forEach(([title,cat,pri,due,done,ago,dueTime])=>{
+    const t={id:uid(),title,cat,pri,due,dueTime,done,createdAt:now,doneAt:done?now-ago*day:0};
+    if(!store)tasks.push(t);put(t);
+  });
+}
+function flash(id){
+  if(filter==="done"){filter="open";document.querySelectorAll("#filters .tab").forEach(c=>c.setAttribute("aria-pressed",c.dataset.f==="open"));render()}
+  const li=document.querySelector(`li.task[data-id="${CSS.escape(id)}"]`);if(!li)return;
+  li.scrollIntoView({block:"nearest",behavior:"smooth"});li.classList.add("flash");setTimeout(()=>li.classList.remove("flash"),1500);
+}
+
+function render(){renderHero();renderMatrix();renderList();renderWeek();renderCats()}
+
+function renderHero(){
+  const total=tasks.length,done=tasks.filter(t=>t.done).length,open=total-done;
+  const over=tasks.filter(t=>!t.done&&isOver(t)).length;
+  const dueToday=tasks.filter(t=>!t.done&&!isOver(t)&&daysLeft(t.due)===0).length;
+  const pct=total?Math.round(done/total*100):0;const r=50,C=2*Math.PI*r;
+  $("ring").innerHTML=`<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--g1,#8b86ff)"/><stop offset=".38" stop-color="var(--g2,#2bff88)"/><stop offset=".68" stop-color="var(--g3,#ffe600)"/><stop offset="1" stop-color="var(--g4,#ff4d4d)"/></linearGradient></defs>
+    <circle cx="62" cy="62" r="${r}" fill="none" stroke="var(--surface-2)" stroke-width="12"/>
+    <circle class="ring-fg" cx="62" cy="62" r="${r}" fill="none" stroke="url(#g)" stroke-width="12" stroke-linecap="round"
+      stroke-dasharray="${C}" stroke-dashoffset="${C*(1-pct/100)}" transform="rotate(-90 62 62)"/>
+    <text class="num" x="62" y="68" text-anchor="middle" font-size="26" font-weight="600" style="fill:var(--fg)">${pct}%</text>`;
+  let big,mini=`全${total}件のうち${done}件が完了`;
+  if(!total){big="最初のタスクを追加しましょう";mini="追加すると、ここと右の図が動き出します"}
+  else if(!open){big="すべて完了しました"}
+  else if(over){big=`期限切れが${over}件あります`}
+  else if(dueToday){big=`今日が期限のタスクが${dueToday}件あります`}
+  else big=`残り${open}件です`;
+  $("headline").innerHTML=`<div class="big">${big}</div><div class="mini">${mini}</div>
+    <div class="chips"><span class="pill">未完了 ${open}</span>${over?`<span class="pill warn">期限切れ ${over}</span>`:""}${dueToday?`<span class="pill">今日まで ${dueToday}</span>`:""}</div>`;
+}
+
+function renderMatrix(){
+  const W=520,H=330,L=40,R=10,T=12,B=36,iw=W-L-R,ih=H-T-B;
+  const MIN=-3,MAX=14;
+  const xOf=n=>L+((Math.min(Math.max(n??MAX,MIN),MAX)-MIN)/(MAX-MIN))*iw;
+  const yOf=p=>T+ih*(p===3?.17:p===2?.5:.83);
+  const splitX=xOf(2),midY=T+ih*.335;
+  const open=tasks.filter(t=>!t.done);
+  let s=`<rect x="${L}" y="${T}" width="${iw}" height="${ih}" rx="14" style="fill:var(--surface-2)"/>
+    <rect x="${L}" y="${T}" width="${splitX-L}" height="${midY-T}" rx="14" style="fill:var(--danger)" opacity=".1"/>
+    <line x1="${splitX}" y1="${T}" x2="${splitX}" y2="${T+ih}" style="stroke:var(--line)" stroke-width="2" stroke-dasharray="3 5"/>
+    <line x1="${L}" y1="${midY}" x2="${L+iw}" y2="${midY}" style="stroke:var(--line)" stroke-width="2" stroke-dasharray="3 5"/>
+    <text x="${L+12}" y="${T+22}" font-size="12" font-weight="700" style="fill:var(--danger)">今すぐ</text>
+    <text x="${L+iw-12}" y="${T+22}" font-size="12" text-anchor="end">計画する</text>
+    <text x="${L+12}" y="${T+ih-12}" font-size="12">さっと片付ける</text>
+    <text x="${L+iw-12}" y="${T+ih-12}" font-size="12" text-anchor="end">後でよい</text>`;
+  [[-3,"-3日"],[0,"今日"],[7,"7日"],[14,"14日〜"]].forEach(([n,l])=>{s+=`<text class="num" x="${xOf(n)}" y="${T+ih+18}" font-size="10" text-anchor="middle">${l}</text>`});
+  [[3,"高"],[2,"中"],[1,"低"]].forEach(([p,l])=>{s+=`<text x="${L-10}" y="${yOf(p)+4}" font-size="11" text-anchor="end">${l}</text>`});
+  const slots={};
+  open.forEach(t=>{
+    const n=daysLeft(t.due),x=xOf(n),key=Math.round(x/16)+"_"+t.pri;const k=slots[key]=(slots[key]||0)+1;
+    const off=((k%2?1:-1)*Math.ceil((k-1)/2))*22;const y=Math.min(Math.max(yOf(t.pri)+off,T+36),T+ih-30);
+    const col=`var(${catOf(t).v})`;const label=t.title.replace(/^例）/,"");const lab=label.length>9?label.slice(0,9)+"…":label;
+    const anchor=x>L+iw-100?"end":"start",lx=anchor==="end"?x-12:x+12;
+    s+=`<g class="dot" data-id="${esc(t.id)}" tabindex="0" role="button" aria-label="${esc(t.title)}"><title>${esc(t.title)}</title>
+      <circle cx="${x}" cy="${y}" r="8" style="fill:${col}"/>
+      <text x="${lx}" y="${y+4}" font-size="11" text-anchor="${anchor}" style="fill:var(--fg)">${esc(lab)}</text></g>`;
+  });
+  if(!open.length)s+=`<text x="${L+iw/2}" y="${T+ih/2+4}" text-anchor="middle" font-size="13">未完了のタスクがここに並びます</text>`;
+  const m=$("matrix");m.innerHTML=s;
+  m.querySelectorAll(".dot").forEach(g=>{g.onclick=()=>flash(g.dataset.id);g.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();flash(g.dataset.id)}}});
+}
+
+const dueAt=t=>t.due?new Date(t.due+"T"+(t.dueTime||"23:59")+":00").getTime():Infinity;
+function isOver(t){return t.due&&dueAt(t)<Date.now()}
+function dueLabel(t){
+  const n=daysLeft(t.due); if(n===null)return"";
+  const tm=t.dueTime?` ${t.dueTime}`:"";
+  if(t.done)return`<span class="due-tag">${t.due.slice(5).replace("-","/")}${tm}</span>`;
+  const over=isOver(t);
+  const txt=over?(n<0?`${-n}日超過`:`今日${tm} 超過`):n===0?`今日${tm||"中"}まで`:`あと${n}日${tm}`;
+  return`<span class="due-tag ${over?"over":n<=2?"soon":""}">${txt}</span>`;
+}
+const GROUPS=[["over","期限切れ","すぐ対応"],["today","今日","今日が期限"],["week","今週中","1〜7日以内"],["later","それ以降","8日以上先"],["none","期限なし",""],["done","完了","" ]];
+function groupOf(t){
+  if(t.done)return"done";
+  if(!t.due)return"none";
+  if(isOver(t))return"over";
+  const n=daysLeft(t.due);
+  return n===0?"today":n<=7?"week":"later";
+}
+function renderList(){
+  const ul=$("list");
+  if(!tasks.length){
+    ul.innerHTML=`<li class="empty"><span>まだタスクがありません。左上のフォームから追加してください。</span><button type="button" class="primary" data-sample>サンプルを入れて試す</button></li>`;return;
+  }
+  const rows=tasks.filter(t=>filter==="all"||(filter==="done"?t.done:!t.done));
+  if(!rows.length){ul.innerHTML=`<li class="empty">${filter==="done"?"完了したタスクはまだありません":"未完了のタスクはありません。おつかれさまでした"}</li>`;return}
+  const byDue=(a,b)=>(dueAt(a)-dueAt(b))||(b.pri-a.pri)||0;
+  const sortG=(k,a,b)=>k==="done"?(b.doneAt-a.doneAt):(b.pri-a.pri)||byDue(a,b);
+  ul.innerHTML=GROUPS.map(([k,name,hint])=>{
+    const g=rows.filter(t=>groupOf(t)===k).sort(k==="over"||k==="today"||k==="week"||k==="later"?byDue:(a,b)=>sortG(k,a,b));
+    if(!g.length)return"";
+    return`<li class="ribbon r-${k}" aria-hidden="true"><div>${name}${hint?`<span>${hint}</span>`:""}</div><small>${g.length}</small></li>`+g.map(taskHtml).join("");
+  }).join("");
+}
+function taskHtml(t){
+  return`<li class="task ${t.done?"done":""}" data-id="${esc(t.id)}" style="--cc:var(${catOf(t).v})">
+    <button class="check" aria-label="${t.done?"未完了に戻す":"完了にする"}">✓</button>
+    <div><div class="t-title">${esc(t.title)}</div>
+      <div class="meta"><span>${catOf(t).n}</span><span class="${t.pri===3&&!t.done?"hi":""}">重要 ${PRI[t.pri]||"中"}</span>${dueLabel(t)}</div></div>
+    <button class="del" aria-label="削除">×</button></li>`;
+}
+
+function renderWeek(){
+  const W=520,H=180,L=26,R=6,T=16,B=26,iw=W-L-R,ih=H-T-B;
+  const days=[...Array(7)].map((_,i)=>{const d=today();d.setDate(d.getDate()-6+i);return d});
+  const counts=days.map(d=>{const s=d.getTime(),e=s+864e5;return tasks.filter(t=>t.done&&t.doneAt>=s&&t.doneAt<e).length});
+  const max=Math.max(4,...counts);const step=max<=4?1:Math.ceil(max/4);const top=Math.ceil(max/step)*step;
+  const bw=iw/7*.5,wd="日月火水木金土";let s="";
+  for(let v=0;v<=top;v+=step){const y=T+ih-v/top*ih;s+=`<line x1="${L}" x2="${L+iw}" y1="${y}" y2="${y}" style="stroke:var(--line)" ${v?'stroke-dasharray="2 5"':""}/><text class="num" x="${L-6}" y="${y+3}" font-size="10" text-anchor="end">${v}</text>`}
+  days.forEach((d,i)=>{
+    const cx=L+iw/7*(i+.5),h=counts[i]/top*ih,isToday=i===6;
+    s+=`<rect x="${cx-bw/2}" y="${T+ih-Math.max(h,3)}" width="${bw}" height="${Math.max(h,3)}" rx="6" style="fill:${counts[i]?(isToday?"var(--accent)":"var(--accent-2)"):"var(--surface-2)"}" ${counts[i]&&!isToday?'opacity=".6"':""}/>`;
+    if(counts[i])s+=`<text class="num" x="${cx}" y="${T+ih-h-6}" font-size="11" text-anchor="middle" style="fill:var(--fg)">${counts[i]}</text>`;
+    s+=`<text x="${cx}" y="${H-7}" font-size="10" text-anchor="middle" ${isToday?'style="fill:var(--fg);font-weight:700"':""}>${isToday?"今日":wd[d.getDay()]}</text>`;
+  });
+  $("week").innerHTML=s;
+}
+
+function renderCats(){
+  const rows=Object.entries(CATS).map(([k,c])=>{const all=tasks.filter(t=>t.cat===k);return{c,total:all.length,done:all.filter(t=>t.done).length}});
+  const max=Math.max(1,...rows.map(r=>r.total));
+  $("cats").innerHTML=rows.map(r=>`<div class="catrow"><span>${r.c.n}</span>
+    <div class="track"><div class="seg" style="width:${r.done/max*100}%;background:var(${r.c.v})"></div><div class="seg" style="width:${(r.total-r.done)/max*100}%;background:var(${r.c.v});opacity:.3"></div></div>
+    <span class="num" style="text-align:right;font-size:.78rem;color:var(--muted)">${r.done}/${r.total}</span></div>`).join("")
+    +`<p class="note">カテゴリ別の完了数（濃い色が完了、薄い色が未完了）</p>`;
+}
+
+matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",render);
+boot();
+</script>
