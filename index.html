@@ -164,6 +164,15 @@ button{min-height:36px}
 /* 描画負荷の高い効果を外す(起動を速くする) */
 .card{backdrop-filter:none;-webkit-backdrop-filter:none}
 body{background-attachment:scroll}
+.notes-btn{align-self:flex-start;margin-top:-4px;border:1px solid var(--accent);background:transparent;color:var(--accent);letter-spacing:.12em;font-size:.82rem;padding:6px 14px;min-height:36px}
+.toast{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--surface);border:1px solid var(--line);color:var(--fg);padding:10px 16px;border-radius:6px;z-index:20;font-size:.85rem;backdrop-filter:none}
+/* ===== 軽量化: 全画面の重ね描画・広範囲の影を外す ===== */
+body::after{display:none}
+body,svg text,.num,.due-tag{text-shadow:none}
+h1,.card h2,.headline .big{filter:none}
+h1{text-shadow:0 0 10px rgba(182,107,255,.5)}
+.card{box-shadow:none}
+button.primary,.tab[aria-pressed=true]{box-shadow:none}
 </style>
 
 <div class="wrap">
@@ -210,6 +219,7 @@ body{background-attachment:scroll}
         <button class="tab" data-f="done" aria-pressed="false">完了済み</button>
         <button class="tab" data-f="all" aria-pressed="false">すべて</button>
       </div>
+      <button type="button" class="notes-btn" id="notes-btn">メモに保存</button>
       <div class="listbox"><ul id="list"></ul></div>
     </section>
 
@@ -423,6 +433,34 @@ function renderCats(){
 }
 
 matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",render);
+
+/* ===== メモに保存: iPhoneの共有シート(メモ/リマインダー/ファイル等)へ書き出す ===== */
+function notesText(){
+  const d=new Date(),wd="日月火水木金土";
+  const head=`タスク観測所 ${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}(${wd[d.getDay()]})`;
+  const line=t=>{
+    const bits=[catOf(t).n,"重要"+(PRI[t.pri]||"中")];
+    if(t.due)bits.push(t.due.slice(5).replace("-","/")+(t.dueTime?" "+t.dueTime:""));
+    return `${t.done?"☑":"☐"} ${t.title.replace(/^例）/,"")}（${bits.join("・")}）`;
+  };
+  const byDue=(a,b)=>(dueAt(a)-dueAt(b))||(b.pri-a.pri);
+  const parts=[head];
+  GROUPS.forEach(([k,name])=>{
+    const g=tasks.filter(t=>groupOf(t)===k).sort(k==="done"?(a,b)=>b.doneAt-a.doneAt:byDue);
+    if(g.length)parts.push("\n■ "+name+"\n"+g.map(line).join("\n"));
+  });
+  return tasks.length?parts.join("\n"):head+"\n\nタスクはまだありません";
+}
+function toast(msg){
+  const el=document.createElement("div");el.className="toast";el.textContent=msg;document.body.appendChild(el);setTimeout(()=>el.remove(),2200);
+}
+$("notes-btn").addEventListener("click",async()=>{
+  const text=notesText();
+  const native=window.webkit?.messageHandlers?.shareNotes;
+  if(native){native.postMessage({title:"タスク観測所",text});return}
+  if(navigator.share){try{await navigator.share({title:"タスク観測所",text})}catch{}return}
+  try{await navigator.clipboard.writeText(text);toast("クリップボードにコピーしました。メモに貼り付けてください")}catch{toast("共有に対応していないブラウザです")}
+});
 document.querySelectorAll(".fld input").forEach(i=>{const f=()=>i.parentElement.classList.toggle("has",!!i.value);i.addEventListener("input",f);i.addEventListener("change",f);new MutationObserver(f).observe(i,{attributes:true});f()});
 $("form").addEventListener("submit",()=>setTimeout(()=>document.querySelectorAll(".fld").forEach(l=>l.classList.remove("has")),0));
 boot();
